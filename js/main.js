@@ -1,112 +1,128 @@
-/* 月見菓子屋 Yuet Bakes — 前端互動及追蹤腳本 */
+/**
+ * 微暖手作蛋糕屋 Warm Crumb Studio - 主互動腳本
+ * 包含：手機版選單、產品分類篩選、尺寸價格切換、FAQ 手風琴、GTM dataLayer (whatsapp_click)
+ */
+
 (function () {
-  'use strict';
+  "use strict";
 
-  var WA_PHONE = '8526542xxxx';
+  // 請在此統一設定你的 WhatsApp 號碼（不含 + 號或橫線，例如 85265421234）
+  var WHATSAPP_NUMBER = "8526542xxxx";
 
-  // 1. 深淺色主題切換
-  var themeToggle = document.querySelector('.theme-toggle');
-  var savedTheme = localStorage.getItem('yuet-theme') || 'light';
-  document.documentElement.setAttribute('data-theme', savedTheme);
-  if (themeToggle) {
-    themeToggle.textContent = savedTheme === 'dark' ? '淺色模式' : '深色模式';
-    themeToggle.addEventListener('click', function () {
-      var current = document.documentElement.getAttribute('data-theme');
-      var next = current === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('yuet-theme', next);
-      themeToggle.textContent = next === 'dark' ? '淺色模式' : '深色模式';
+  // 1. 手機版導覽列切換
+  var navToggle = document.querySelector(".nav-toggle");
+  var mainNav = document.querySelector(".main-nav");
+
+  if (navToggle && mainNav) {
+    navToggle.addEventListener("click", function () {
+      var isOpen = mainNav.classList.toggle("open");
+      navToggle.setAttribute("aria-expanded", String(isOpen));
     });
   }
 
-  // 2. 手機版選單開關
-  var menuToggle = document.querySelector('.menu-toggle');
-  var navLinks = document.querySelector('.nav-links');
-  if (menuToggle && navLinks) {
-    menuToggle.addEventListener('click', function () {
-      var isOpen = navLinks.classList.toggle('open');
-      menuToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    });
-  }
+  // 2. 產品分類篩選（products.html）
+  var filterButtons = document.querySelectorAll(".filter-btn");
+  var productCards = document.querySelectorAll(".product-card");
 
-  // 3. 產品分類篩選
-  var filterBtns = document.querySelectorAll('.filter-btn');
-  var productCards = document.querySelectorAll('.product-card[data-category]');
-  if (filterBtns.length && productCards.length) {
-    filterBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var category = btn.getAttribute('data-filter');
-        filterBtns.forEach(function (b) { b.classList.remove('active'); });
-        btn.classList.add('active');
+  if (filterButtons.length > 0 && productCards.length > 0) {
+    filterButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var filterValue = btn.getAttribute("data-filter");
+
+        filterButtons.forEach(function (b) {
+          b.classList.remove("active");
+        });
+        btn.classList.add("active");
 
         productCards.forEach(function (card) {
-          if (category === 'all' || card.getAttribute('data-category') === category) {
-            card.classList.remove('hidden');
+          var category = card.getAttribute("data-category");
+          if (filterValue === "all" || category === filterValue) {
+            card.classList.remove("is-hidden");
           } else {
-            card.classList.add('hidden');
+            card.classList.add("is-hidden");
           }
         });
       });
     });
   }
 
-  // 4. 蛋糕尺寸切換與動態更新價錢及 WhatsApp 連結
-  var sizePills = document.querySelectorAll('.size-pill');
-  sizePills.forEach(function (pill) {
-    pill.addEventListener('click', function () {
-      var card = pill.closest('.product-card');
-      if (!card) return;
+  // 3. 蛋糕尺寸與價錢切換，並同步更新 WhatsApp 落單連結
+  var sizeSelectors = document.querySelectorAll(".size-selector");
 
-      card.querySelectorAll('.size-pill').forEach(function (p) {
-        p.classList.remove('active');
+  sizeSelectors.forEach(function (selector) {
+    var sizeBtns = selector.querySelectorAll(".size-btn");
+    var card = selector.closest(".product-card");
+    if (!card) return;
+
+    var priceEl = card.querySelector(".product-price");
+    var waBtn = card.querySelector("[data-whatsapp-btn]");
+    var productName = card.getAttribute("data-product-name") || "手工蛋糕";
+
+    sizeBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        sizeBtns.forEach(function (b) {
+          b.classList.remove("active");
+        });
+        btn.classList.add("active");
+
+        var sizeLabel = btn.getAttribute("data-size");
+        var priceValue = btn.getAttribute("data-price");
+
+        if (priceEl && priceValue) {
+          priceEl.textContent = "HK$" + priceValue;
+        }
+
+        if (waBtn) {
+          var message =
+            "你好！我想訂購【" +
+            productName +
+            "】（" +
+            sizeLabel +
+            "｜HK$" +
+            priceValue +
+            "），請問邊日可以取貨或送貨？";
+          waBtn.setAttribute(
+            "href",
+            "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message)
+          );
+          waBtn.setAttribute("data-size", sizeLabel);
+          waBtn.setAttribute("data-price", priceValue);
+        }
       });
-      pill.classList.add('active');
-
-      var size = pill.getAttribute('data-size') || '';
-      var price = pill.getAttribute('data-price') || '';
-      var product = card.getAttribute('data-product') || '';
-
-      var priceEl = card.querySelector('.product-price');
-      if (priceEl && price) {
-        priceEl.textContent = 'HK$' + price;
-      }
-
-      var orderBtn = card.querySelector('[data-wa-order]');
-      if (orderBtn) {
-        var msg = '你好！我想預訂「' + product + '」（' + size + '，HK$' + price + '），請問最快幾時可以取貨／送貨？';
-        orderBtn.setAttribute('href', 'https://wa.me/' + WA_PHONE + '?text=' + encodeURIComponent(msg));
-        orderBtn.setAttribute('data-size', size);
-        orderBtn.setAttribute('data-price', price);
-      }
     });
   });
 
-  // 5. 常見問題手風琴開關
-  var faqQuestions = document.querySelectorAll('.faq-question');
-  faqQuestions.forEach(function (q) {
-    q.addEventListener('click', function () {
-      var item = q.closest('.faq-item');
-      if (!item) return;
-      var isOpen = item.classList.toggle('open');
-      q.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-      var icon = q.querySelector('.faq-icon');
-      if (icon) icon.textContent = isOpen ? '－' : '＋';
+  // 4. 常見問題手風琴（products.html / about.html）
+  var faqQuestions = document.querySelectorAll(".faq-question");
+
+  faqQuestions.forEach(function (questionBtn) {
+    questionBtn.addEventListener("click", function () {
+      var item = questionBtn.closest(".faq-item");
+      var answer = item ? item.querySelector(".faq-answer") : null;
+      if (!item || !answer) return;
+
+      var isOpen = item.classList.toggle("open");
+      questionBtn.setAttribute("aria-expanded", String(isOpen));
+      answer.style.maxHeight = isOpen ? answer.scrollHeight + "px" : "0px";
     });
   });
 
-  // 6. WhatsApp 點擊事件追蹤（推送至 GTM dataLayer）
-  window.dataLayer = window.dataLayer || [];
-  document.addEventListener('click', function (e) {
-    var el = e.target.closest('a[href*="wa.me"], [data-wa-order]');
-    if (!el) return;
+  // 5. GTM dataLayer 事件追蹤：whatsapp_click（用於傳送至 GA4）
+  var whatsappLinks = document.querySelectorAll('a[href*="wa.me"], [data-whatsapp-btn]');
 
-    window.dataLayer.push({
-      event: 'whatsapp_click',
-      button_location: el.getAttribute('data-location') || 'unknown',
-      product_name: el.getAttribute('data-product') || 'general',
-      product_size: el.getAttribute('data-size') || '',
-      product_price: el.getAttribute('data-price') || '',
-      page_path: window.location.pathname
+  whatsappLinks.forEach(function (link) {
+    link.addEventListener("click", function () {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: "whatsapp_click",
+        page_title: document.title,
+        page_path: window.location.pathname,
+        button_location: link.getAttribute("data-location") || "general",
+        product_name: link.getAttribute("data-product") || "",
+        product_size: link.getAttribute("data-size") || "",
+        product_price: link.getAttribute("data-price") || "",
+        link_url: link.getAttribute("href") || ""
+      });
     });
   });
 })();
